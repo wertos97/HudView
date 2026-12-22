@@ -10,6 +10,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -27,6 +28,14 @@ final class HudIcons {
     private static final String TAG = "HudView";
     private static final String ASSET_DIR = "res/skins/default/";
     private static final String PREFIX = "permanent_hazard_";
+    private static final String[] ALERT_ANIMATION_FILES = {
+            "alert_animation_circle.png",
+            "alert_animation_circle@2x.png",
+            "alert_animation_circle@3x.png",
+            "alert_animation_stroke.png",
+            "alert_animation_stroke@2x.png",
+            "alert_animation_stroke@3x.png"
+    };
     private static final float OUTLINE_FRACTION = 0.05f;
     private static final float OUTER_FRACTION = 0.98f;
 
@@ -70,7 +79,8 @@ final class HudIcons {
                     if (src != null) src.recycle();
                 }
             }
-            Log.i(TAG, "HUD hazard icons generated: " + written);
+            int blanked = blankAlertAnimations(dir);
+            Log.i(TAG, "HUD hazard icons generated: " + written + ", alert animations hidden: " + blanked);
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.install failed", t);
         }
@@ -91,9 +101,59 @@ final class HudIcons {
                 }
             }
             if (deleted > 0) Log.i(TAG, "HUD hazard icons cleared: " + deleted);
+            int restored = restoreAlertAnimations(context.getApplicationContext(), dir);
+            if (restored > 0) Log.i(TAG, "HUD alert animations restored: " + restored);
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.clear failed", t);
         }
+    }
+
+    /** Replaces Waze's approaching-alert ripple textures with a transparent 1x1 PNG. */
+    private static int blankAlertAnimations(File dir) {
+        int written = 0;
+        Bitmap blank = null;
+        try {
+            blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            if (!blank.compress(Bitmap.CompressFormat.PNG, 100, png)) return 0;
+            byte[] bytes = png.toByteArray();
+            for (String name : ALERT_ANIMATION_FILES) {
+                File target = new File(dir, name);
+                try (FileOutputStream fos = new FileOutputStream(target)) {
+                    fos.write(bytes);
+                    written++;
+                } catch (Throwable t) {
+                    Log.w(TAG, "HUD alert animation blank failed: " + name, t);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "HUD alert animation blank failed", t);
+        } finally {
+            if (blank != null) blank.recycle();
+        }
+        return written;
+    }
+
+    /** Restores the original ripple textures from Waze's own APK assets. */
+    private static int restoreAlertAnimations(Context app, File dir) {
+        int restored = 0;
+        for (String name : ALERT_ANIMATION_FILES) {
+            File target = new File(dir, name);
+            try (InputStream in = app.getAssets().open(ASSET_DIR + name);
+                 FileOutputStream out = new FileOutputStream(target)) {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                restored++;
+            } catch (Throwable t) {
+                try {
+                    //noinspection ResultOfMethodCallIgnored
+                    target.delete();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return restored;
     }
 
     private static Bitmap transform(Bitmap src) {

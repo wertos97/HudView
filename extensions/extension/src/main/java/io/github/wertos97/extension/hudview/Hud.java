@@ -109,15 +109,6 @@ public final class Hud {
         });
     }
 
-    public static void onPosition(final byte[] data) {
-        safe("onPosition", new Action() {
-            @Override
-            public void run() {
-                NavStore.get().onPosition(data);
-            }
-        });
-    }
-
     public static void onMapVisibleAreaChanged(final byte[] data) {
         safe("onMapVisibleAreaChanged", new Action() {
             @Override

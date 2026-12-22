@@ -244,16 +244,7 @@ val hudViewPatch = patch(
             "[B",
         )
 
-        // 5a. Current position (used to keep the traffic pulse ahead of the car).
-        val locationNative = "Lcom/waze/location/LocationNativeManagerBase;"
-        invokeCallback(
-            callback(locationNative, "onPositionJNI", listOf("[B")),
-            "p1",
-            "onPosition",
-            "[B",
-        )
-
-        // 5b. Native map viewport/projection camera (used for the side-road fade corridor).
+        // 5a. Native map viewport/projection camera (used for the side-road fade corridor).
         val mapNative = "Lcom/waze/map/WazeMapNativeManagerBase;"
         invokeCallback(
             callback(mapNative, "onMapVisibleAreaChangedJNI", listOf("[B")),

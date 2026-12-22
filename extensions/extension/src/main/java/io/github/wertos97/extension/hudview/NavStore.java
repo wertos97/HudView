@@ -23,8 +23,6 @@ public final class NavStore {
     private volatile RouteData route = RouteData.EMPTY;
     private List<RouteData.Pt> geometry = Collections.emptyList();
     private List<RouteData.TrafficSpan> spans = Collections.emptyList();
-    private volatile double currentLat = Double.NaN;
-    private volatile double currentLon = Double.NaN;
     private long lastRouteLogMs;
     private String lastRouteSource = "";
     private int lastSpanCount = -1;
@@ -90,22 +88,6 @@ public final class NavStore {
         }
     }
 
-    void onPosition(byte[] data) {
-        try {
-            Object provider = Proto.parse("com.waze.jni.protos.location.ProviderPosition", data);
-            if (provider == null) return;
-            RouteData.Pt pt = null;
-            Object matcher = Proto.invoke(provider, "getMatcherInfo");
-            if (matcher != null) pt = parsePosition(Proto.invoke(matcher, "getPosition"));
-            if (pt == null) pt = parsePosition(Proto.invoke(provider, "getPosition"));
-            if (pt != null) {
-                currentLat = pt.lat;
-                currentLon = pt.lon;
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
     void resetNavigation() {
         navigating = false;
         debugRouteActive = false;
@@ -113,8 +95,6 @@ public final class NavStore {
             geometry = Collections.emptyList();
             spans = Collections.emptyList();
             route = RouteData.EMPTY;
-            currentLat = Double.NaN;
-            currentLon = Double.NaN;
         }
     }
 
@@ -150,8 +130,6 @@ public final class NavStore {
         s.navigating = navigating;
         s.debugRouteActive = debugRouteActive;
         s.route = route;
-        s.currentLat = currentLat;
-        s.currentLon = currentLon;
         return s;
     }
 
@@ -163,15 +141,9 @@ public final class NavStore {
         public boolean navigating;
         public boolean debugRouteActive;
         public RouteData route;
-        public double currentLat = Double.NaN;
-        public double currentLon = Double.NaN;
 
         public boolean hasRoute() {
             return route != null && route.pts.size() >= 2;
-        }
-
-        public boolean hasPosition() {
-            return !Double.isNaN(currentLat) && !Double.isNaN(currentLon);
         }
     }
 
