@@ -29,6 +29,9 @@ public final class Hud {
         try {
             if (name != null && (name.contains(".lua") || name.contains("skin_values") || name.contains("skin_structure"))) {
                 Log.i(TAG, "Waze loadSkinJNI requested: " + name);
+            } else if (name != null && (name.contains("permanent_hazard_speed_bumps")
+                    || name.contains("bigpin_traffic_light") || name.contains("rm_railroad"))) {
+                Log.i(TAG, "Waze loadSkinJNI icon requested: " + name);
             }
         } catch (Throwable ignored) {
         }

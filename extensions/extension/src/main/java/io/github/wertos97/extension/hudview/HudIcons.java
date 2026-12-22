@@ -58,14 +58,12 @@ final class HudIcons {
         }
         int written = 0;
         long startedMs = SystemClock.uptimeMillis();
-        String densitySuffix = activeDensitySuffix();
         try {
             String[] assets = app.getAssets().list("res/skins/default");
             if (assets == null) return 0;
             List<String> names = new ArrayList<>();
             for (String name : assets) {
-                if (name != null && name.endsWith(".png") && matchesIconPrefix(name)
-                        && hasDensitySuffix(name, densitySuffix)) {
+                if (name != null && name.endsWith(".png") && matchesIconPrefix(name)) {
                     names.add(name);
                 }
             }
@@ -89,7 +87,7 @@ final class HudIcons {
                 }
             }
             int blanked = blankAlertAnimations(dir);
-            Log.i(TAG, "HUD icons generated: " + written + " (" + densitySuffix + "), alert animations hidden: "
+            Log.i(TAG, "HUD icons generated: " + written + ", alert animations hidden: "
                     + blanked + " in " + (SystemClock.uptimeMillis() - startedMs) + " ms");
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.install failed", t);
@@ -287,16 +285,13 @@ final class HudIcons {
         float cy = (outH - sh) * 0.5f;
         dst.set(cx, cy, cx + sw, cy + sh);
         canvas.drawBitmap(src, srcRect, dst, black);
-        int steps = 16;
-        for (int ring = 1; ring <= 2; ring++) {
-            float radius = outline * ring / 2f;
-            for (int i = 0; i < steps; i++) {
-                double ang = i * (Math.PI * 2.0 / steps);
-                float dx = (float) Math.cos(ang) * radius;
-                float dy = (float) Math.sin(ang) * radius;
-                dst.offsetTo(cx + dx, cy + dy);
-                canvas.drawBitmap(src, srcRect, dst, black);
-            }
+        int steps = 12;
+        for (int i = 0; i < steps; i++) {
+            double ang = i * (Math.PI * 2.0 / steps);
+            float dx = (float) Math.cos(ang) * outline;
+            float dy = (float) Math.sin(ang) * outline;
+            dst.offsetTo(cx + dx, cy + dy);
+            canvas.drawBitmap(src, srcRect, dst, black);
         }
         dst.offsetTo(cx, cy);
         canvas.drawBitmap(src, srcRect, dst, normal);
