@@ -18,8 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds enlarged, black-outlined versions of Waze's small permanent-hazard,
- * traffic-light and railroad-crossing map icons at runtime (no bundled image assets). The transformed PNGs
+ * Builds enlarged, black-outlined versions of Waze's small map marker icons:
+ * permanent hazards, road features/cameras, traffic lights, railroad crossings and alert pins
+ * at runtime (no bundled image assets). The transformed PNGs
  * are written into Waze's local skin directory while HUD mode is active; Waze's
  * resource manager prefers local skin files over APK assets. Originals are
  * restored simply by deleting those generated files on HUD exit.
@@ -27,12 +28,6 @@ import java.util.List;
 final class HudIcons {
     private static final String TAG = "HudView";
     private static final String ASSET_DIR = "res/skins/default/";
-    private static final String[] ICON_PREFIXES = {
-            "permanent_hazard_",
-            "bigpin_traffic_light",
-            "rm_railroad",
-            "bigpin_railroad"
-    };
     private static final float ENLARGED_CANVAS_SCALE = 1.25f;
     private static final String[] ALERT_ANIMATION_FILES = {
             "alert_animation_circle.png",
@@ -72,8 +67,7 @@ final class HudIcons {
                 try (InputStream in = app.getAssets().open(ASSET_DIR + name)) {
                     src = BitmapFactory.decodeStream(in);
                     if (src == null) continue;
-                    float canvasScale = name.startsWith("permanent_hazard_") ? 1f : ENLARGED_CANVAS_SCALE;
-                    out = transform(src, canvasScale);
+                    out = transform(src, canvasScaleFor(name));
                     if (out == null) continue;
                     File target = new File(dir, name);
                     try (FileOutputStream fos = new FileOutputStream(target)) {
@@ -164,10 +158,34 @@ final class HudIcons {
     }
 
     private static boolean matchesIconPrefix(String name) {
-        for (String prefix : ICON_PREFIXES) {
-            if (name.startsWith(prefix)) return true;
+        if (name.startsWith("permanent_hazard_") || name.startsWith("rm_") || name.startsWith("tinypin_")) {
+            return true;
+        }
+        if (name.startsWith("bigpin_")) {
+            return !(name.startsWith("bigpin_speed_limit_")
+                    || name.startsWith("bigpin_comment_token")
+                    || name.startsWith("bigpin_photo_token")
+                    || name.startsWith("bigpin_parking"));
+        }
+        if (name.startsWith("smallpin_")) {
+            return !(name.startsWith("smallpin_destination")
+                    || name.startsWith("smallpin_stoppoint")
+                    || name.startsWith("smallpin_shadow")
+                    || name.startsWith("smallpin_parking"));
         }
         return false;
+    }
+
+    private static float canvasScaleFor(String name) {
+        // Permanent-hazard and large alert pins already fill their canvas; small road/zoom
+        // markers and the traffic-light / railroad pins need extra size to stay readable.
+        if (name.startsWith("permanent_hazard_") || name.startsWith("bigpin_")) {
+            if (name.startsWith("bigpin_traffic_light") || name.startsWith("bigpin_railroad")) {
+                return ENLARGED_CANVAS_SCALE;
+            }
+            return 1f;
+        }
+        return ENLARGED_CANVAS_SCALE;
     }
 
     private static Bitmap transform(Bitmap src, float canvasScale) {
