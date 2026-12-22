@@ -244,7 +244,25 @@ val hudViewPatch = patch(
             "[B",
         )
 
-        // 5a. Native map viewport/projection camera (used for the side-road fade corridor).
+        // 5a. Map pins for reports/disruptions: let Waze render on-route alerts only.
+        // ShowAlerts(showRAlertsOnRouteOnly) and TileAlerts(showOnRouteOnly, ...) are built
+        // from these constructors; force the first boolean to true while the patch is applied.
+        val showAlertsCtor = Fingerprint(
+            definingClass = "Lcom/waze/map/b/dq;",
+            name = "<init>",
+            parameters = listOf("Z"),
+            returnType = "V",
+        )
+        showAlertsCtor.method.addInstructions(0, "const/4 p1, 0x1\n")
+        val tileAlertsCtor = Fingerprint(
+            definingClass = "Lcom/waze/map/b/dt;",
+            name = "<init>",
+            parameters = listOf("Z", "Z"),
+            returnType = "V",
+        )
+        tileAlertsCtor.method.addInstructions(0, "const/4 p1, 0x1\n")
+
+        // 5b. Native map viewport/projection camera (used for the side-road fade corridor).
         val mapNative = "Lcom/waze/map/WazeMapNativeManagerBase;"
         invokeCallback(
             callback(mapNative, "onMapVisibleAreaChangedJNI", listOf("[B")),

@@ -48,29 +48,6 @@ final class HudMapLayers {
             new Override("CONFIG_VALUE_GOOGLE_ADS_FAKE_ADS_ENABLED", false),
             new Override("CONFIG_VALUE_GOOGLE_ADS_DISCOVERY_PINS_ENABLED", false),
             new Override("CONFIG_VALUE_GOOGLE_ADS_MAX_CONCURRENT_PINS", 0L),
-            // Off-route roadworks and other map report/disruption pins.
-            new Override("CONFIG_VALUE_MAP_SHOW_ROAD_CONSTRUCTION", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_CLOSURES", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_ACCIDENTS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_HAZARDS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_ANIMAL", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_BLOCKED_LANES", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_CHIT_CHATS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_PERSONAL_SAFETY", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_POLICE", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_POLICE_MOBILE_CAMERA", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_SPEED_CAMS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_SPEED_AND_RED_LIGHT_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_RED_LIGHT_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_MOBILE_PHONE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_BUS_LANE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_CARPOOL_LANE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_HOV_LANE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_NOISE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_SAFE_DISTANCE_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_SEATBELT_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_STOP_SIGN_CAMERAS", false),
-            new Override("CONFIG_VALUE_MAP_SHOW_TRAFFIC_JAMS_ICONS", false),
             // Parking suggestion pins near the destination.
             new Override("CONFIG_VALUE_SUGGEST_PARKING_MAX_RESULTS", 0L),
             new Override("CONFIG_VALUE_SUGGEST_PARKING_PINS_APPROACH_METERS", 0L),
@@ -80,7 +57,6 @@ final class HudMapLayers {
             new Override("CONFIG_VALUE_ALERTS_NEARING_TRIGGER_DISTANCE", 0L),
             new Override("CONFIG_VALUE_ALERTS_PERMANENT_HAZARD_ALERT_DISTANCE", 0L),
             new Override("CONFIG_VALUE_ALERTS_PERMANENT_HAZARD_ALERT_ACTIVATE_SILENTLY", true),
-            new Override("CONFIG_VALUE_ALERTS_WARNING_GRADIENT_INDICATION_ENABLED", false),
     };
 
     private HudMapLayers() {
