@@ -54,6 +54,11 @@ final class HudMapLayers {
             new Override("CONFIG_VALUE_SUGGEST_PARKING_PINS_APPROACH_METERS", 0L),
             new Override("CONFIG_VALUE_SUGGEST_PARKING_PINS_INNER_RADIUS_METERS", 0L),
             new Override("CONFIG_VALUE_SUGGEST_PARKING_PINS_INNER_MIN_RESULTS", 0L),
+            // Render permanent hazards (traffic lights, railroad crossings, cameras,
+            // toll booths) and route alerts with Waze's 2D skin PNG renderer instead of
+            // Godot 3D scenes, so HudIcons' enlarged/outlined icons are actually used.
+            new Override("CONFIG_VALUE_WAZE_MAP_USE_3D_TILE_INSIGHTS", false),
+            new Override("CONFIG_VALUE_WAZE_MAP_USE_3D_REALTIME_ALERTS", false),
             // Approaching permanent-hazard alert glow/ripple in HUD view.
             new Override("CONFIG_VALUE_ALERTS_NEARING_TRIGGER_DISTANCE", 0L),
             new Override("CONFIG_VALUE_ALERTS_PERMANENT_HAZARD_ALERT_DISTANCE", 0L),
