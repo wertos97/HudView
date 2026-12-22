@@ -272,10 +272,15 @@ final class HudRouteIcons {
 
     private static List<String> candidates(String icon, String imageId, String title, int type) {
         List<String> out = new ArrayList<>();
-        addCandidate(out, icon);
-        addCandidate(out, imageId);
         String lower = ((icon == null ? "" : icon) + " " + (imageId == null ? "" : imageId)
                 + " " + (title == null ? "" : title)).toLowerCase(Locale.ROOT);
+        boolean directSkinName = lower.startsWith("rm_") || lower.startsWith("bigpin_")
+                || lower.startsWith("smallpin_") || lower.startsWith("tinypin_")
+                || lower.startsWith("permanent_hazard_");
+        if (directSkinName) {
+            addCandidate(out, icon);
+            addCandidate(out, imageId);
+        }
         if (lower.contains("rail")) {
             out.add("rm_railroad");
             out.add("bigpin_railroad");
@@ -367,6 +372,10 @@ final class HudRouteIcons {
             default:
                 break;
         }
+        // Fall back to the alert's own icon name (e.g. alert_icons/icon_report_*) only
+        // after mapped rm_/bigpin_ skin assets, so HUD icons keep Waze's map-pin artwork.
+        addCandidate(out, icon);
+        addCandidate(out, imageId);
         return out;
     }
 

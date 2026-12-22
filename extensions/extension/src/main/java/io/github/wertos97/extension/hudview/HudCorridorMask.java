@@ -1,5 +1,7 @@
 package io.github.wertos97.extension.hudview;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -17,6 +19,7 @@ import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.PopupWindow;
@@ -27,9 +30,10 @@ import android.widget.PopupWindow;
  * clean. The corridor is projected from the native Waze route polyline through
  * the map viewport homography captured from Waze's own map camera callback.
  *
- * Enlarged route icons are rendered in a separate lightweight overlay view on a
- * Choreographer frame loop, so they stay locked to the 60 fps native map motion
- * while the softer corridor mask only refreshes at ~30 fps.
+ * Enlarged route icons are rendered in a separate lightweight overlay view whose
+ * positions come directly from Waze's map camera callbacks; no synthetic
+ * interpolation is applied. The popup also hosts a black veil used for a smooth
+ * fade-through transition when entering HUD.
  */
 final class HudCorridorMask {
     private static final String TAG = "HudView";
@@ -43,7 +47,9 @@ final class HudCorridorMask {
     private static FrameLayout container;
     private static MaskView view;
     private static RouteIconView iconView;
+    private static View veilView;
     private static boolean visible;
+    private static boolean transitioning;
 
     private static final Runnable UPDATE = new Runnable() {
         @Override
@@ -60,18 +66,30 @@ final class HudCorridorMask {
     private HudCorridorMask() {
     }
 
-    static void show(Activity activity) {
-        if (activity == null) return;
+    /**
+     * Shows a full-screen black veil over the current screen and fades it in.
+     * onOpaque runs on the main thread when the screen is fully covered; call
+     * ready() after switching to HUD to fade the veil back out.
+     */
+    static boolean beginTransition(Activity activity, final Runnable onOpaque) {
+        if (activity == null || onOpaque == null) return false;
         dismiss();
+        transitioning = true;
         try {
             FrameLayout root = new FrameLayout(activity);
             MaskView maskView = new MaskView(activity);
             RouteIconView routeIconView = new RouteIconView(activity);
+            View veil = new View(activity);
+            veil.setBackgroundColor(Color.BLACK);
+            veil.setAlpha(0f);
             root.addView(maskView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(routeIconView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            root.setAlpha(0f);
+            root.addView(veil, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            maskView.setVisibility(View.INVISIBLE);
+            routeIconView.setVisibility(View.INVISIBLE);
             PopupWindow window = new PopupWindow(root,
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, false);
             window.setTouchable(false);
@@ -85,17 +103,65 @@ final class HudCorridorMask {
             container = root;
             view = maskView;
             iconView = routeIconView;
-            visible = true;
-            root.animate().alpha(1f).setDuration(180L)
-                    .setInterpolator(new DecelerateInterpolator()).start();
-            routeIconView.start();
-            MAIN.removeCallbacks(UPDATE);
-            MAIN.post(UPDATE);
-            Log.i(TAG, "corridor mask shown");
+            veilView = veil;
+            visible = false;
+            veil.animate().alpha(1f).setDuration(140L)
+                    .setInterpolator(new AccelerateInterpolator())
+                    .setListener(new AnimatorListenerAdapter() {
+                        private boolean cancelled;
+
+                        @Override
+                        public void onAnimationCancel(Animator animation) {
+                            cancelled = true;
+                        }
+
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            if (cancelled || !transitioning || veilView == null) return;
+                            try {
+                                onOpaque.run();
+                            } catch (Throwable t) {
+                                Log.e(TAG, "HUD transition callback failed", t);
+                                transitioning = false;
+                                dismiss();
+                            }
+                        }
+                    }).start();
+            return true;
         } catch (Throwable t) {
-            Log.e(TAG, "corridor mask show failed", t);
+            transitioning = false;
+            Log.e(TAG, "HUD transition show failed", t);
             dismiss();
+            return false;
         }
+    }
+
+    /** Reveals the already-configured HUD content by fading the black veil out. */
+    static void ready() {
+        transitioning = false;
+        if (container == null || view == null || iconView == null) return;
+        visible = true;
+        view.setVisibility(View.VISIBLE);
+        iconView.setVisibility(View.VISIBLE);
+        iconView.start();
+        MAIN.removeCallbacks(UPDATE);
+        MAIN.post(UPDATE);
+        final View veil = veilView;
+        if (veil == null) return;
+        veil.animate().cancel();
+        veil.animate().alpha(0f).setDuration(220L)
+                .setInterpolator(new DecelerateInterpolator())
+                .setListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (veilView != veil || container == null) return;
+                        try {
+                            container.removeView(veil);
+                        } catch (Throwable ignored) {
+                        }
+                        veilView = null;
+                    }
+                }).start();
     }
 
     static void setVisible(boolean show) {
@@ -116,8 +182,13 @@ final class HudCorridorMask {
     }
 
     static void dismiss() {
+        transitioning = false;
         visible = false;
         MAIN.removeCallbacks(UPDATE);
+        try {
+            if (veilView != null) veilView.animate().cancel();
+        } catch (Throwable ignored) {
+        }
         try {
             if (iconView != null) iconView.stop();
         } catch (Throwable ignored) {
@@ -130,6 +201,7 @@ final class HudCorridorMask {
         container = null;
         view = null;
         iconView = null;
+        veilView = null;
     }
 
     private static final class RouteIconView extends View {

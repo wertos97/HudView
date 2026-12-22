@@ -45,6 +45,7 @@ final class HudController {
     private static WeakReference<View> rootRef;
     private static HudView hudView;
     private static volatile boolean hudOpen;
+    private static boolean transitioning;
     private static boolean windowModified;
     private static float savedBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
     private static int savedSystemUiVisibility;
@@ -240,6 +241,7 @@ final class HudController {
 
     /** Called from the native Button Pack button injected into Waze's Compose UI. */
     static void toggle() {
+        if (transitioning) return;
         Activity activity = liveActivity();
         if (activity == null) {
             Log.w(TAG, "HUD toggle ignored: no live activity");
@@ -303,14 +305,40 @@ final class HudController {
     }
 
     private static void enable(final Activity activity) {
+        if (activity == null || activity.isFinishing() || transitioning) return;
         final ViewGroup root = contentRoot(activity);
         if (root == null) return;
+        transitioning = true;
+        boolean started = HudCorridorMask.beginTransition(activity, new Runnable() {
+            @Override
+            public void run() {
+                transitioning = false;
+                Activity live = liveActivity();
+                if (live == null) live = activity;
+                try {
+                    enableNow(live);
+                } catch (Throwable t) {
+                    Log.e(TAG, "HUD enable failed", t);
+                    HudCorridorMask.dismiss();
+                }
+            }
+        });
+        if (!started) transitioning = false;
+    }
+
+    private static void enableNow(final Activity activity) {
+        final ViewGroup root = contentRoot(activity);
+        if (root == null) {
+            HudCorridorMask.dismiss();
+            return;
+        }
         final Context appContext = activity.getApplicationContext();
 
         // Restyle Waze's own native map renderer through its Lua skin palette,
         // then hide Waze chrome so only the map/route layer remains visible.
         if (!HudSkin.install(appContext)) {
             Log.e(TAG, "HUD ON aborted: could not write Waze skin files");
+            HudCorridorMask.dismiss();
             return;
         }
         HudMapLayers.enter(appContext);
@@ -325,9 +353,9 @@ final class HudController {
         registerBackHandler(activity);
         applyWindow(activity);
         HudWazeUi.enter(activity);
-        HudCorridorMask.show(activity);
         HudMapScheme.enter(appContext);
         HudNightMode.reloadNativeSkin();
+        HudCorridorMask.ready();
         applyMirror(root, HudSettings.mirror());
         scheduleTick();
         root.post(new Runnable() {
@@ -414,6 +442,11 @@ final class HudController {
     }
 
     private static void disable(Activity activity) {
+        if (transitioning) {
+            transitioning = false;
+            HudCorridorMask.dismiss();
+            return;
+        }
         hudOpen = false;
         navigationWasActive = false;
         HudRouteIcons.stop();
