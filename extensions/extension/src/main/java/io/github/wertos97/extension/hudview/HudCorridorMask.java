@@ -178,12 +178,17 @@ final class HudCorridorMask {
             canvas.drawBitmap(maskBitmap, null, new RectF(0, 0, w, h), drawPaint);
 
             if (!route.spans.isEmpty()) {
-                drawTrafficPulse(canvas, route, camera, w, h);
+                drawTrafficPulse(canvas, snapshot, route, camera, w, h);
             }
         }
 
-        private void drawTrafficPulse(Canvas canvas, RouteData route, HudMapCamera camera, int w, int h) {
+        private void drawTrafficPulse(Canvas canvas, NavStore.Snapshot snapshot, RouteData route,
+                                      HudMapCamera camera, int w, int h) {
             jamPaths.clear();
+            int carIndex = -1;
+            if (snapshot != null && snapshot.hasPosition()) {
+                carIndex = nearestRouteIndex(route, snapshot.currentLat, snapshot.currentLon, 250.0);
+            }
             for (RouteData.TrafficSpan span : route.spans) {
                 if (span == null || span.pts.size() < 2) continue;
                 // Below-moderate traffic keeps its native route color; only larger jams pulse.
@@ -203,6 +208,15 @@ final class HudCorridorMask {
                     if (pt == null || !camera.project(pt.lat, pt.lon, projected)) {
                         down = false;
                         continue;
+                    }
+                    // Waze does not draw the native route behind the car; do not leave the
+                    // moving pulse behind the arrow either. Keep only the road ahead.
+                    if (carIndex >= 0) {
+                        int ptIndex = nearestRouteIndex(route, pt.lat, pt.lon, 250.0);
+                        if (ptIndex >= 0 && ptIndex <= carIndex) {
+                            down = false;
+                            continue;
+                        }
                     }
                     float x = projected[0] * w;
                     float y = projected[1] * h;
@@ -246,6 +260,20 @@ final class HudCorridorMask {
             pulsePaint.setPathEffect(null);
             pulseCanvas.drawPath(routePath, pulseCutPaint);
             canvas.drawBitmap(pulseBitmap, 0f, 0f, drawPaint);
+        }
+
+        private static int nearestRouteIndex(RouteData route, double lat, double lon, double maxMeters) {
+            int best = -1;
+            double bestDistance = maxMeters;
+            for (int i = 0; i < route.pts.size(); i++) {
+                RouteData.Pt pt = route.pts.get(i);
+                double d = Geo.distance(lat, lon, pt.lat, pt.lon);
+                if (d <= bestDistance) {
+                    bestDistance = d;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         private void buildPath(RouteData route, HudMapCamera camera, int w, int h) {
