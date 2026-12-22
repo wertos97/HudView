@@ -54,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Automatyczny build z ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}). Patche sa eksperymentalne: w Morphe wlacz Pre-release patches i Experimental app versions dla wertos97 Patches. Pobierz patches.mpp i otworz go w Morphe Manager."
+          NOTES="Automated build from ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}). Patches are experimental: enable Pre-release patches and Experimental app versions for wertos97 Patches in Morphe, then download patches.mpp and open it in Morphe Manager."
           if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload latest dist/patches.mpp --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit latest --repo "$GITHUB_REPOSITORY" --latest --prerelease=false --notes "$NOTES"
@@ -95,7 +95,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Automatyczny build z ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}). Patche sa eksperymentalne: w Morphe wlacz Pre-release patches i Experimental app versions dla wertos97 Patches. Pobierz patches.mpp i otworz go w Morphe Manager."
+          NOTES="Automated build from ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}). Patches are experimental: enable Pre-release patches and Experimental app versions for wertos97 Patches in Morphe, then download patches.mpp and open it in Morphe Manager."
           if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload latest dist/patches.mpp --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit latest --repo "$GITHUB_REPOSITORY" --latest --prerelease=false --notes "$NOTES"
