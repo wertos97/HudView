@@ -28,7 +28,7 @@ import java.util.List;
 final class HudIcons {
     private static final String TAG = "HudView";
     private static final String ASSET_DIR = "res/skins/default/";
-    private static final float ENLARGED_CANVAS_SCALE = 1.25f;
+    private static final float ICON_CANVAS_SCALE = 2.0f;
     private static final String[] ALERT_ANIMATION_FILES = {
             "alert_animation_circle.png",
             "alert_animation_circle@2x.png",
@@ -67,7 +67,7 @@ final class HudIcons {
                 try (InputStream in = app.getAssets().open(ASSET_DIR + name)) {
                     src = BitmapFactory.decodeStream(in);
                     if (src == null) continue;
-                    out = transform(src, canvasScaleFor(name));
+                    out = transform(src, ICON_CANVAS_SCALE);
                     if (out == null) continue;
                     File target = new File(dir, name);
                     try (FileOutputStream fos = new FileOutputStream(target)) {
@@ -174,18 +174,6 @@ final class HudIcons {
                     || name.startsWith("smallpin_parking"));
         }
         return false;
-    }
-
-    private static float canvasScaleFor(String name) {
-        // Permanent-hazard and large alert pins already fill their canvas; small road/zoom
-        // markers and the traffic-light / railroad pins need extra size to stay readable.
-        if (name.startsWith("permanent_hazard_") || name.startsWith("bigpin_")) {
-            if (name.startsWith("bigpin_traffic_light") || name.startsWith("bigpin_railroad")) {
-                return ENLARGED_CANVAS_SCALE;
-            }
-            return 1f;
-        }
-        return ENLARGED_CANVAS_SCALE;
     }
 
     private static Bitmap transform(Bitmap src, float canvasScale) {
