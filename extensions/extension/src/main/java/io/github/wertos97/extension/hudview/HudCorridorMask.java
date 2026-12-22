@@ -31,12 +31,12 @@ import java.util.List;
  */
 final class HudCorridorMask {
     private static final String TAG = "HudView";
-    private static final long UPDATE_MS = 80L;
+    private static final long UPDATE_MS = 50L;
     private static final int MASK_COLOR = 0xD9000000;
     private static final int STROKE_ALPHA = 90;
     private static final float[] PASS_DIAMETERS_DP = {140f, 180f, 220f, 260f, 300f, 340f, 380f};
     private static final float TRAFFIC_STROKE_DP = 32f;
-    private static final float ROUTE_CUT_DP = 14f;
+    private static final float ROUTE_CUT_DP = 20f;
     private static final float PULSE_PERIOD_DP = 150f;
     private static final float PULSE_SPEED_DP_PER_SEC = 38f;
     private static final float[] PULSE_DASH_DP = {85f, 60f, 35f};
@@ -186,6 +186,17 @@ final class HudCorridorMask {
             jamPaths.clear();
             for (RouteData.TrafficSpan span : route.spans) {
                 if (span == null || span.pts.size() < 2) continue;
+                // Below-moderate traffic keeps its native route color; only larger jams pulse.
+                if (span.severity < 2) continue;
+                double spanMeters = 0.0;
+                for (int i = 1; i < span.pts.size(); i++) {
+                    RouteData.Pt a = span.pts.get(i - 1);
+                    RouteData.Pt b = span.pts.get(i);
+                    spanMeters += Geo.distance(a.lat, a.lon, b.lat, b.lon);
+                }
+                // A whole-route span would put the moving overlay over the entire line and
+                // makes the route look like it is jumping; keep the native jam color instead.
+                if (route.totalMeters > 0.0 && spanMeters > route.totalMeters * 0.9) continue;
                 Path path = new Path();
                 boolean down = false;
                 for (RouteData.Pt pt : span.pts) {

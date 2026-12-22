@@ -184,9 +184,11 @@ public final class NavStore {
                 int roadInfo = Proto.invokeInt(event, "getRoadInfoSeverity");
                 int severity = eventSeverity(type, sub, roadInfo);
                 if (severity <= 0) continue;
-                List<RouteData.Pt> pts = parsePoints(Proto.invoke(event, "getGeometry"));
+                // The ratio range maps directly onto the current route polyline and avoids
+                // over-wide event geometry covering the whole route.
+                List<RouteData.Pt> pts = parseEventRatioSlice(event, routePoints);
+                if (pts.size() < 2) pts = parsePoints(Proto.invoke(event, "getGeometry"));
                 if (pts.size() < 2) pts = parseEventEndpoints(event);
-                if (pts.size() < 2) pts = parseEventRatioSlice(event, routePoints);
                 if (pts.size() >= 2) {
                     out.add(new RouteData.TrafficSpan(pts, severity));
                 }
@@ -285,9 +287,12 @@ public final class NavStore {
                 || (sub != null && sub.startsWith("ROAD_CLOSED"))) {
             return 4;
         }
-        boolean jam = "JAM".equals(type) || "TRAFFIC_INFO".equals(type)
-                || (sub != null && sub.startsWith("JAM_"));
-        if (!jam) return 0;
+        boolean jamType = "JAM".equals(type);
+        boolean trafficInfo = "TRAFFIC_INFO".equals(type);
+        boolean jamSubtype = sub != null && sub.startsWith("JAM_");
+        // Generic TRAFFIC_INFO without a jam subtype/severity is not a jam; treating every
+        // such event as congestion painted the whole route with the pulse overlay.
+        if (!jamType && !jamSubtype && !(trafficInfo && roadInfoSeverity > 0)) return 0;
         if (sub != null) {
             if (sub.contains("STAND_STILL")) return 4;
             if (sub.contains("HEAVY")) return 3;
@@ -295,7 +300,7 @@ public final class NavStore {
             if (sub.contains("LIGHT")) return 1;
         }
         if (roadInfoSeverity > 0) return Math.max(1, Math.min(4, roadInfoSeverity));
-        return 2;
+        return jamType ? 2 : 0;
     }
 
     private void logRoute(String source, RouteData r) {
