@@ -150,6 +150,7 @@ final class HudCorridorMask {
             }
             maskCanvas.restore();
             canvas.drawBitmap(maskBitmap, null, new RectF(0, 0, w, h), drawPaint);
+            HudRouteIcons.draw(canvas, camera, w, h, density, drawPaint);
         }
 
         private void buildPath(RouteData route, HudMapCamera camera, int w, int h) {

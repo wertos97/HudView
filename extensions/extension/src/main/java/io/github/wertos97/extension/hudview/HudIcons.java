@@ -245,6 +245,41 @@ final class HudIcons {
         return false;
     }
 
+    /** Loads a skin PNG from Waze's APK assets and returns its transformed 200% bitmap. */
+    static Bitmap transformedAsset(Context context, String assetName) {
+        if (context == null || assetName == null || assetName.isEmpty()) return null;
+        try {
+            Context app = context.getApplicationContext();
+            String base = assetName.replace('\\', '/');
+            if (base.toLowerCase().endsWith(".png")) base = base.substring(0, base.length() - 4);
+            int at = base.lastIndexOf('@');
+            if (at > 0 && base.endsWith("x")) base = base.substring(0, at);
+            String[] candidates = {
+                    ASSET_DIR + base + "@3x.png",
+                    ASSET_DIR + base + "@2x.png",
+                    ASSET_DIR + base + ".png",
+                    ASSET_DIR + "alert_icons/" + base + "@3x.png",
+                    ASSET_DIR + "alert_icons/" + base + "@2x.png",
+                    ASSET_DIR + "alert_icons/" + base + ".png"
+            };
+            for (String candidate : candidates) {
+                try (InputStream in = app.getAssets().open(candidate)) {
+                    Bitmap src = BitmapFactory.decodeStream(in);
+                    if (src == null) continue;
+                    try {
+                        return transform(src, ICON_CANVAS_SCALE);
+                    } finally {
+                        src.recycle();
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "HUD icon asset load failed: " + assetName, t);
+        }
+        return null;
+    }
+
     private static Bitmap transform(Bitmap src, float canvasScale) {
         int w = src.getWidth();
         int h = src.getHeight();
