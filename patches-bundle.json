@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0+build.89",
+  "version": "1.0.0+build.90",
   "download_url": "https://github.com/wertos97/morphe-patches/releases/download/latest/patches.mpp",
-  "created_at": "2026-12-22T11:17:43Z",
+  "created_at": "2026-12-22T11:31:16Z",
   "description": "wertos97 Patches - Morphe patch collection for Waze 5.29.5.0 (HudView, HideMapAds, YtMusicMorphe)"
 }
