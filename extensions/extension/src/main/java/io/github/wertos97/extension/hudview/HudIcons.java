@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -199,6 +200,17 @@ final class HudIcons {
     }
 
     private static String activeDensitySuffix() {
+        try {
+            // Ask Waze's own skin resource helper which density bucket it will load
+            // (it may use a native suffix override instead of the display density).
+            Class<?> resourcesA = Class.forName("com.waze.resources.a");
+            Method is3x = resourcesA.getMethod("g");
+            if (Boolean.TRUE.equals(is3x.invoke(null))) return "@3x";
+            Method is2x = resourcesA.getMethod("f");
+            if (Boolean.TRUE.equals(is2x.invoke(null))) return "@2x";
+            return "";
+        } catch (Throwable ignored) {
+        }
         try {
             float density = Resources.getSystem().getDisplayMetrics().densityDpi / 163f;
             if (density >= 2.5f) return "@3x";
