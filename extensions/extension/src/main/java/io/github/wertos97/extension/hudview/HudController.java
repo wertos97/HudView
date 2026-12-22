@@ -323,6 +323,7 @@ final class HudController {
         HudWazeUi.enter(activity);
         HudCorridorMask.show(activity);
         HudMapScheme.enter(appContext);
+        HudNightMode.reloadNativeSkin();
         applyMirror(root, HudSettings.mirror());
         scheduleTick();
         root.post(new Runnable() {
@@ -444,6 +445,7 @@ final class HudController {
         }
         try {
             HudNightMode.exit(appContext);
+            HudNightMode.reloadNativeSkin();
         } catch (Throwable t) {
             Log.e(TAG, "HudNightMode exit failed", t);
         }

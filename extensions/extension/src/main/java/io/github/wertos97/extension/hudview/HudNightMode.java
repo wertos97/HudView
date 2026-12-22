@@ -80,6 +80,10 @@ final class HudNightMode {
      * Asks Waze's native map to reload the skin Lua files for the given palette
      * ("day"/"night") through its own MapSkinNativeManager looper dispatch.
      */
+    static void reloadNativeSkin() {
+        requestNativeSkin(isWazeNightUi() ? NIGHT : "day");
+    }
+
     private static void requestNativeSkin(String palette) {
         try {
             Class<?> s = Class.forName("com.waze.nightmode.s");
