@@ -288,7 +288,21 @@ final class HudSkin {
         }
         text = text.replace("LabelVisibility.all", "LabelVisibility.none")
                 .replace("LabelVisibility.shield_only", "LabelVisibility.none");
+        text = scaleNavigationArrows(text);
         return text.getBytes("UTF-8");
+    }
+
+    /** Makes the native route direction/turn arrows 150% thicker (thickness and border). */
+    private static String scaleNavigationArrows(String text) {
+        int start = text.indexOf("Category(\"Navigation Arrow\")");
+        if (start < 0) return text;
+        int next = text.indexOf("Category(", start + 1);
+        if (next < 0) next = text.length();
+        String block = text.substring(start, next);
+        block = block.replace("thickness = 12", "thickness = 18")
+                .replace("thickness = 8", "thickness = 12")
+                .replace("border_width = 2", "border_width = 3");
+        return text.substring(0, start) + block + text.substring(next);
     }
 
     static synchronized void debugCheckActive(Context context) {
