@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import java.lang.reflect.Method;
+import java.util.Map;
 
 /**
  * Temporarily overrides Waze map/config layers while HUD mode is active:
@@ -99,32 +100,40 @@ final class HudMapLayers {
     static synchronized void restoreIfNeeded(Context context) {
         try {
             SharedPreferences prefs = prefs(context);
-            if (prefs == null || !prefs.getBoolean(KEY_ACTIVE, false)) return;
+            if (prefs == null) return;
+            Map<String, ?> all = prefs.getAll();
+            if (all == null || all.isEmpty()) return;
             SharedPreferences.Editor edit = prefs.edit();
             int restored = 0;
-            for (Override o : OVERRIDES) {
+            // Restore every persisted "mp2_" override, including keys left behind by
+            // older builds whose override list changed between app updates.
+            for (Map.Entry<String, ?> entry : all.entrySet()) {
+                String prefKey = entry.getKey();
+                if (prefKey == null || !prefKey.startsWith("mp2_")) continue;
+                String name = prefKey.substring("mp2_".length());
+                Object saved = entry.getValue();
                 try {
-                    String prefKey = prefKey(o.name);
-                    if (!prefs.contains(prefKey)) continue;
-                    Object key = configKey(o.name);
+                    Object key = configKey(name);
                     if (key == null) continue;
-                    if (o.type == TYPE_BOOL) {
-                        if (writeConfig(key, Boolean.valueOf(prefs.getBoolean(prefKey, false)), Boolean.class)) {
+                    if (saved instanceof Boolean) {
+                        if (writeConfig(key, saved, Boolean.class)) {
                             edit.remove(prefKey);
                             restored++;
                         }
-                    } else {
-                        if (writeConfig(key, Long.valueOf(prefs.getLong(prefKey, 0L)), Long.class)) {
+                    } else if (saved instanceof Long) {
+                        if (writeConfig(key, saved, Long.class)) {
                             edit.remove(prefKey);
                             restored++;
                         }
                     }
                 } catch (Throwable t) {
-                    Log.e(TAG, "map config restore failed for " + o.name, t);
+                    Log.e(TAG, "map config restore failed for " + name, t);
                 }
             }
             edit.remove(KEY_ACTIVE).apply();
-            Log.i(TAG, "map config overrides restored: " + restored);
+            if (restored > 0 || all.containsKey(KEY_ACTIVE)) {
+                Log.i(TAG, "map config overrides restored: " + restored);
+            }
         } catch (Throwable t) {
             Log.e(TAG, "HudMapLayers.restore failed", t);
         }
