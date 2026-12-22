@@ -74,7 +74,6 @@ final class HudController {
                         if (hudView != null) hudView.onStateChanged();
                     }
                     HudWazeUi.enforce(activity);
-                    HudRouteIcons.requestRefresh();
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "HUD tick failed", t);
@@ -225,7 +224,6 @@ final class HudController {
                 Log.e(TAG, "HudNightMode exit failed", t);
             }
         } else {
-            HudRouteIcons.start(appContext);
             ViewGroup root = contentRoot(activity);
             if (root != null) {
                 rootRef = new WeakReference<>(root);
@@ -346,8 +344,6 @@ final class HudController {
         rootRef = new WeakReference<>(root);
         navigationWasActive = NavStore.get().isNavigating();
         hudOpen = true;
-        HudRouteIcons.start(appContext);
-        HudRouteIcons.requestRefresh();
 
         ensureHudView(activity, root);
         registerBackHandler(activity);
@@ -449,7 +445,6 @@ final class HudController {
         }
         hudOpen = false;
         navigationWasActive = false;
-        HudRouteIcons.stop();
         unregisterBackHandler();
         MAIN.removeCallbacks(TICK);
         removeHudView();
@@ -467,7 +462,7 @@ final class HudController {
             if (ref != null) appContext = ref.getApplicationContext();
         }
         try {
-            HudSkin.restoreIfNeeded(appContext, true);
+            HudSkin.restoreIfNeeded(appContext);
         } catch (Throwable t) {
             Log.e(TAG, "HudSkin restore failed", t);
         }

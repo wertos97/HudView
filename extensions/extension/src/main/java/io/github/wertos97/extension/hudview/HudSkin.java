@@ -184,7 +184,7 @@ final class HudSkin {
             }
             if (replaced > 0 || structures > 0) {
                 runtimePrefs(app).edit().putBoolean(KEY_SKIN_ACTIVE, true).apply();
-                HudIcons.installAsync(app);
+                HudIcons.hideAlertAnimations(app);
             }
             Log.i(TAG, "HUD skin palette installed into " + replaced + " native Waze skin files, structures=" + structures);
             return replaced > 0;
@@ -196,11 +196,6 @@ final class HudSkin {
 
     /** Restores originals only when a previous HUD session left the skins replaced. */
     static synchronized void restoreIfNeeded(Context context) {
-        restoreIfNeeded(context, false);
-    }
-
-    /** Runtime HUD close restores icons off the UI thread; crash recovery does it synchronously. */
-    static synchronized void restoreIfNeeded(Context context, boolean asyncIcons) {
         if (context == null) return;
         try {
             Context app = context.getApplicationContext();
@@ -209,7 +204,7 @@ final class HudSkin {
             File legacy = new File(app.getFilesDir(), LEGACY_BACKUP_DIR);
             boolean active = runtimePrefs(app).getBoolean(KEY_SKIN_ACTIVE, false);
             if (!active && !legacy.isDirectory() && !hasHudSkin(app, dir)) return;
-            doRestore(app, dir, legacy, asyncIcons);
+            doRestore(app, dir, legacy);
         } catch (Throwable t) {
             Log.e(TAG, "HUD skin recovery failed", t);
         }
@@ -222,7 +217,7 @@ final class HudSkin {
             File dir = skinsDir(app);
             if (dir == null || !dir.isDirectory()) return;
             File legacy = new File(app.getFilesDir(), LEGACY_BACKUP_DIR);
-            doRestore(app, dir, legacy, false);
+            doRestore(app, dir, legacy);
         } catch (Throwable t) {
             Log.e(TAG, "HUD skin restore failed", t);
         }
@@ -234,7 +229,7 @@ final class HudSkin {
      * stale or contaminated backup files, so crash recovery always restores the
      * genuine Waze palette instead of a previously forced HUD palette.
      */
-    private static void doRestore(Context app, File dir, File legacy, boolean asyncIcons) throws IOException {
+    private static void doRestore(Context app, File dir, File legacy) throws IOException {
         int restored = 0;
         for (String rel : SKIN_FILES) {
             File target = new File(dir, rel);
@@ -276,8 +271,7 @@ final class HudSkin {
             }
         }
         deleteRecursive(legacy);
-        if (asyncIcons) HudIcons.clearAsync(app);
-        else HudIcons.clear(app);
+        HudIcons.restoreAlertAnimations(app);
         runtimePrefs(app).edit().remove(KEY_SKIN_ACTIVE).apply();
         Log.i(TAG, "Original Waze map skins restored (" + (restored + structures) + " files)");
     }

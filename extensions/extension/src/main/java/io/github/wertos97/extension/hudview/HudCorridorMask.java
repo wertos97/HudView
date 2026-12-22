@@ -15,7 +15,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,10 +29,8 @@ import android.widget.PopupWindow;
  * clean. The corridor is projected from the native Waze route polyline through
  * the map viewport homography captured from Waze's own map camera callback.
  *
- * Enlarged route icons are rendered in a separate lightweight overlay view whose
- * positions come directly from Waze's map camera callbacks; no synthetic
- * interpolation is applied. The popup also hosts a black veil used for a smooth
- * fade-through transition when entering HUD.
+ * The popup also hosts a black veil used for a smooth fade-through transition
+ * when entering HUD.
  */
 final class HudCorridorMask {
     private static final String TAG = "HudView";
@@ -46,7 +43,6 @@ final class HudCorridorMask {
     private static PopupWindow popup;
     private static FrameLayout container;
     private static MaskView view;
-    private static RouteIconView iconView;
     private static View veilView;
     private static boolean visible;
     private static boolean transitioning;
@@ -78,18 +74,14 @@ final class HudCorridorMask {
         try {
             FrameLayout root = new FrameLayout(activity);
             MaskView maskView = new MaskView(activity);
-            RouteIconView routeIconView = new RouteIconView(activity);
             View veil = new View(activity);
             veil.setBackgroundColor(Color.BLACK);
             veil.setAlpha(0f);
             root.addView(maskView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            root.addView(routeIconView, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(veil, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             maskView.setVisibility(View.INVISIBLE);
-            routeIconView.setVisibility(View.INVISIBLE);
             PopupWindow window = new PopupWindow(root,
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, false);
             window.setTouchable(false);
@@ -102,7 +94,6 @@ final class HudCorridorMask {
             popup = window;
             container = root;
             view = maskView;
-            iconView = routeIconView;
             veilView = veil;
             visible = false;
             veil.animate().alpha(1f).setDuration(140L)
@@ -139,11 +130,9 @@ final class HudCorridorMask {
     /** Reveals the already-configured HUD content by fading the black veil out. */
     static void ready() {
         transitioning = false;
-        if (container == null || view == null || iconView == null) return;
+        if (container == null || view == null) return;
         visible = true;
         view.setVisibility(View.VISIBLE);
-        iconView.setVisibility(View.VISIBLE);
-        iconView.start();
         MAIN.removeCallbacks(UPDATE);
         MAIN.post(UPDATE);
         final View veil = veilView;
@@ -168,15 +157,12 @@ final class HudCorridorMask {
         visible = show;
         try {
             if (view != null) view.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
-            if (iconView != null) iconView.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
         } catch (Throwable ignored) {
         }
         if (show) {
-            if (iconView != null) iconView.start();
             MAIN.removeCallbacks(UPDATE);
             MAIN.post(UPDATE);
         } else {
-            if (iconView != null) iconView.stop();
             MAIN.removeCallbacks(UPDATE);
         }
     }
@@ -190,85 +176,13 @@ final class HudCorridorMask {
         } catch (Throwable ignored) {
         }
         try {
-            if (iconView != null) iconView.stop();
-        } catch (Throwable ignored) {
-        }
-        try {
             if (popup != null) popup.dismiss();
         } catch (Throwable ignored) {
         }
         popup = null;
         container = null;
         view = null;
-        iconView = null;
         veilView = null;
-    }
-
-    private static final class RouteIconView extends View {
-        private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final float density;
-        private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
-            @Override
-            public void doFrame(long frameTimeNanos) {
-                if (!running) return;
-                try {
-                    if (visible) {
-                        long cameraVersion = HudMapCamera.get().version();
-                        long iconsVersion = HudRouteIcons.version();
-                        if (cameraVersion != lastCameraVersion || iconsVersion != lastIconsVersion) {
-                            lastCameraVersion = cameraVersion;
-                            lastIconsVersion = iconsVersion;
-                            invalidate();
-                        }
-                    }
-                } catch (Throwable ignored) {
-                }
-                Choreographer.getInstance().postFrameCallback(this);
-            }
-        };
-        private boolean running;
-        private long lastCameraVersion = -1L;
-        private long lastIconsVersion = -1L;
-
-        RouteIconView(Activity activity) {
-            super(activity);
-            density = activity.getResources().getDisplayMetrics().density;
-            setWillNotDraw(false);
-        }
-
-        void start() {
-            if (running) return;
-            running = true;
-            lastCameraVersion = -1L;
-            lastIconsVersion = -1L;
-            try {
-                Choreographer.getInstance().postFrameCallback(frameCallback);
-            } catch (Throwable ignored) {
-                running = false;
-            }
-        }
-
-        void stop() {
-            running = false;
-            try {
-                Choreographer.getInstance().removeFrameCallback(frameCallback);
-            } catch (Throwable ignored) {
-            }
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            stop();
-            super.onDetachedFromWindow();
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            int w = getWidth();
-            int h = getHeight();
-            if (w <= 0 || h <= 0 || !visible) return;
-            HudRouteIcons.draw(canvas, HudMapCamera.get(), w, h, density, drawPaint);
-        }
     }
 
     private static final class MaskView extends View {
