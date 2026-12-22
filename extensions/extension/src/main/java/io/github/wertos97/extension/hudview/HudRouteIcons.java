@@ -52,6 +52,8 @@ final class HudRouteIcons {
     private static final Map<String, Bitmap> bitmaps = new HashMap<>();
     private static final Set<String> logged = new HashSet<>();
     private static int lastLoggedCount = -1;
+    private static final java.util.concurrent.atomic.AtomicLong VERSION =
+            new java.util.concurrent.atomic.AtomicLong();
 
     private HudRouteIcons() {
     }
@@ -72,6 +74,10 @@ final class HudRouteIcons {
         }
     }
 
+    static long version() {
+        return VERSION.get();
+    }
+
     static void start(Context context) {
         if (context == null) return;
         synchronized (LOCK) {
@@ -82,6 +88,7 @@ final class HudRouteIcons {
             lastLoggedCount = -1;
             clearBitmapsLocked();
         }
+        VERSION.incrementAndGet();
     }
 
     static void stop() {
@@ -92,6 +99,7 @@ final class HudRouteIcons {
             clearBitmapsLocked();
             appContext = null;
         }
+        VERSION.incrementAndGet();
     }
 
     static void requestRefresh() {
@@ -182,6 +190,7 @@ final class HudRouteIcons {
             synchronized (LOCK) {
                 if (!running) return;
                 items = Collections.unmodifiableList(next);
+                VERSION.incrementAndGet();
                 if (next.size() != lastLoggedCount) {
                     lastLoggedCount = next.size();
                     Log.i(TAG, "route icons active: " + next.size());

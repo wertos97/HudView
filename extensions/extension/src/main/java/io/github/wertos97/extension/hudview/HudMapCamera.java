@@ -8,7 +8,7 @@ package io.github.wertos97.extension.hudview;
  */
 final class HudMapCamera {
     private static final HudMapCamera INSTANCE = new HudMapCamera();
-    private static final long MIN_UPDATE_INTERVAL_MS = 60L;
+    private static final long MIN_UPDATE_INTERVAL_MS = 8L;
 
     static HudMapCamera get() {
         return INSTANCE;
@@ -36,12 +36,18 @@ final class HudMapCamera {
 
     private volatile Matrix matrix;
     private volatile long lastAttemptMs;
+    private final java.util.concurrent.atomic.AtomicLong version =
+            new java.util.concurrent.atomic.AtomicLong();
 
     private HudMapCamera() {
     }
 
     boolean hasMatrix() {
         return matrix != null;
+    }
+
+    long version() {
+        return version.get();
     }
 
     void update(byte[] data) {
@@ -75,6 +81,7 @@ final class HudMapCamera {
             double[] h = solveHomography(wx, wy, u, v);
             if (h == null) return;
             matrix = new Matrix(h, refLat, refLon);
+            version.incrementAndGet();
         } catch (Throwable ignored) {
         }
     }

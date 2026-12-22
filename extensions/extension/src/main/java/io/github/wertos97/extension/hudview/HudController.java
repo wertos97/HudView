@@ -434,7 +434,7 @@ final class HudController {
             if (ref != null) appContext = ref.getApplicationContext();
         }
         try {
-            HudSkin.restoreIfNeeded(appContext);
+            HudSkin.restoreIfNeeded(appContext, true);
         } catch (Throwable t) {
             Log.e(TAG, "HudSkin restore failed", t);
         }

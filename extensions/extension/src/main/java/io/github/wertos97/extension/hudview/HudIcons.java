@@ -21,6 +21,10 @@ import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Builds enlarged, black-outlined versions of Waze's small map marker icons:
@@ -45,13 +49,39 @@ final class HudIcons {
             "alert_animation_stroke@3x.png"
     };
     private static final float OUTLINE_FRACTION = 0.08f;
+    private static final AtomicInteger GENERATION = new AtomicInteger();
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        @Override
+        public Thread newThread(Runnable runnable) {
+            Thread thread = new Thread(runnable, "HudIconsWorker");
+            thread.setDaemon(true);
+            return thread;
+        }
+    });
 
     private HudIcons() {
     }
 
-    static synchronized int install(Context context) {
+    /** Starts transforming all skin icons off the UI thread so opening HUD never blocks. */
+    static void installAsync(Context context) {
+        if (context == null) return;
+        final Context app = context.getApplicationContext();
+        final int generation = GENERATION.incrementAndGet();
+        WORKER.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (generation != GENERATION.get()) return;
+                installInternal(app, generation);
+            }
+        });
+    }
+
+    static int install(Context context) {
         if (context == null) return 0;
-        Context app = context.getApplicationContext();
+        return installInternal(context.getApplicationContext(), -1);
+    }
+
+    private static int installInternal(Context app, int generation) {
         File dir = skinsDir(app);
         if (dir == null || !dir.isDirectory()) {
             Log.w(TAG, "HUD icons skipped: skins dir missing");
@@ -69,6 +99,10 @@ final class HudIcons {
                 }
             }
             for (String name : names) {
+                if (generation >= 0 && generation != GENERATION.get()) {
+                    Log.i(TAG, "HUD icons generation cancelled");
+                    return written;
+                }
                 Bitmap src = null;
                 Bitmap out = null;
                 try (InputStream in = app.getAssets().open(ASSET_DIR + name)) {
@@ -87,6 +121,7 @@ final class HudIcons {
                     if (src != null) src.recycle();
                 }
             }
+            if (generation >= 0 && generation != GENERATION.get()) return written;
             int blanked = blankAlertAnimations(dir);
             Log.i(TAG, "HUD icons generated: " + written + ", alert animations hidden: "
                     + blanked + " in " + (SystemClock.uptimeMillis() - startedMs) + " ms");
@@ -96,10 +131,27 @@ final class HudIcons {
         return written;
     }
 
-    static synchronized void clear(Context context) {
+    /** Restores original icon files off the UI thread when HUD closes. */
+    static void clearAsync(Context context) {
+        if (context == null) return;
+        final Context app = context.getApplicationContext();
+        final int generation = GENERATION.incrementAndGet();
+        WORKER.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (generation != GENERATION.get()) return;
+                clearInternal(app);
+            }
+        });
+    }
+
+    static void clear(Context context) {
+        if (context == null) return;
+        clearInternal(context.getApplicationContext());
+    }
+
+    private static void clearInternal(Context app) {
         try {
-            if (context == null) return;
-            Context app = context.getApplicationContext();
             File dir = skinsDir(app);
             if (dir == null || !dir.isDirectory()) return;
             int restored = restoreIconOriginals(app, dir, false);
