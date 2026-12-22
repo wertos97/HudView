@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds enlarged, black-outlined versions of Waze's small permanent-hazard
- * map marker icons at runtime (no bundled image assets). The transformed PNGs
+ * Builds enlarged, black-outlined versions of Waze's small permanent-hazard,
+ * traffic-light and railroad-crossing map icons at runtime (no bundled image assets). The transformed PNGs
  * are written into Waze's local skin directory while HUD mode is active; Waze's
  * resource manager prefers local skin files over APK assets. Originals are
  * restored simply by deleting those generated files on HUD exit.
@@ -27,7 +27,13 @@ import java.util.List;
 final class HudIcons {
     private static final String TAG = "HudView";
     private static final String ASSET_DIR = "res/skins/default/";
-    private static final String PREFIX = "permanent_hazard_";
+    private static final String[] ICON_PREFIXES = {
+            "permanent_hazard_",
+            "bigpin_traffic_light",
+            "rm_railroad",
+            "bigpin_railroad"
+    };
+    private static final float ENLARGED_CANVAS_SCALE = 1.25f;
     private static final String[] ALERT_ANIMATION_FILES = {
             "alert_animation_circle.png",
             "alert_animation_circle@2x.png",
@@ -56,7 +62,7 @@ final class HudIcons {
             if (assets == null) return 0;
             List<String> names = new ArrayList<>();
             for (String name : assets) {
-                if (name != null && name.startsWith(PREFIX) && name.endsWith(".png")) {
+                if (name != null && name.endsWith(".png") && matchesIconPrefix(name)) {
                     names.add(name);
                 }
             }
@@ -66,7 +72,8 @@ final class HudIcons {
                 try (InputStream in = app.getAssets().open(ASSET_DIR + name)) {
                     src = BitmapFactory.decodeStream(in);
                     if (src == null) continue;
-                    out = transform(src);
+                    float canvasScale = name.startsWith("permanent_hazard_") ? 1f : ENLARGED_CANVAS_SCALE;
+                    out = transform(src, canvasScale);
                     if (out == null) continue;
                     File target = new File(dir, name);
                     try (FileOutputStream fos = new FileOutputStream(target)) {
@@ -80,7 +87,7 @@ final class HudIcons {
                 }
             }
             int blanked = blankAlertAnimations(dir);
-            Log.i(TAG, "HUD hazard icons generated: " + written + ", alert animations hidden: " + blanked);
+            Log.i(TAG, "HUD icons generated: " + written + ", alert animations hidden: " + blanked);
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.install failed", t);
         }
@@ -96,11 +103,11 @@ final class HudIcons {
             if (files == null) return;
             int deleted = 0;
             for (File f : files) {
-                if (f != null && f.isFile() && f.getName().startsWith(PREFIX) && f.getName().endsWith(".png")) {
+                if (f != null && f.isFile() && f.getName().endsWith(".png") && matchesIconPrefix(f.getName())) {
                     if (f.delete()) deleted++;
                 }
             }
-            if (deleted > 0) Log.i(TAG, "HUD hazard icons cleared: " + deleted);
+            if (deleted > 0) Log.i(TAG, "HUD icons cleared: " + deleted);
             int restored = restoreAlertAnimations(context.getApplicationContext(), dir);
             if (restored > 0) Log.i(TAG, "HUD alert animations restored: " + restored);
         } catch (Throwable t) {
@@ -156,7 +163,14 @@ final class HudIcons {
         return restored;
     }
 
-    private static Bitmap transform(Bitmap src) {
+    private static boolean matchesIconPrefix(String name) {
+        for (String prefix : ICON_PREFIXES) {
+            if (name.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private static Bitmap transform(Bitmap src, float canvasScale) {
         int w = src.getWidth();
         int h = src.getHeight();
         if (w <= 0 || h <= 0) return null;
@@ -177,21 +191,23 @@ final class HudIcons {
         if (maxX < minX || maxY < minY) return null;
         int bw = maxX - minX + 1;
         int bh = maxY - minY + 1;
-        int size = Math.min(w, h);
-        float outline = Math.max(1.5f, size * OUTLINE_FRACTION);
-        float target = size * OUTER_FRACTION - 2f * outline;
-        float scale = target / Math.max(bw, bh);
+        int outW = Math.max(1, Math.round(w * canvasScale));
+        int outH = Math.max(1, Math.round(h * canvasScale));
+        float outline = Math.max(1.5f, Math.min(outW, outH) * OUTLINE_FRACTION);
+        float availW = outW * OUTER_FRACTION - 2f * outline;
+        float availH = outH * OUTER_FRACTION - 2f * outline;
+        float scale = Math.min(availW / bw, availH / bh);
         int sw = Math.max(1, Math.round(bw * scale));
         int sh = Math.max(1, Math.round(bh * scale));
         Bitmap crop = Bitmap.createBitmap(src, minX, minY, bw, bh);
         Bitmap scaled = Bitmap.createScaledBitmap(crop, sw, sh, true);
         if (scaled != crop) crop.recycle();
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         Paint black = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         black.setColorFilter(new PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN));
-        float cx = (w - sw) * 0.5f;
-        float cy = (h - sh) * 0.5f;
+        float cx = (outW - sw) * 0.5f;
+        float cy = (outH - sh) * 0.5f;
         canvas.drawBitmap(scaled, cx, cy, black);
         int steps = 32;
         for (int ring = 1; ring <= 2; ring++) {
