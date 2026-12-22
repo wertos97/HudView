@@ -1,6 +1,7 @@
 package io.github.wertos97.extension.hudview;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -8,6 +9,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
@@ -52,12 +56,15 @@ final class HudIcons {
             return 0;
         }
         int written = 0;
+        long startedMs = SystemClock.uptimeMillis();
+        String densitySuffix = activeDensitySuffix();
         try {
             String[] assets = app.getAssets().list("res/skins/default");
             if (assets == null) return 0;
             List<String> names = new ArrayList<>();
             for (String name : assets) {
-                if (name != null && name.endsWith(".png") && matchesIconPrefix(name)) {
+                if (name != null && name.endsWith(".png") && matchesIconPrefix(name)
+                        && hasDensitySuffix(name, densitySuffix)) {
                     names.add(name);
                 }
             }
@@ -81,7 +88,8 @@ final class HudIcons {
                 }
             }
             int blanked = blankAlertAnimations(dir);
-            Log.i(TAG, "HUD icons generated: " + written + ", alert animations hidden: " + blanked);
+            Log.i(TAG, "HUD icons generated: " + written + " (" + densitySuffix + "), alert animations hidden: "
+                    + blanked + " in " + (SystemClock.uptimeMillis() - startedMs) + " ms");
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.install failed", t);
         }
@@ -157,6 +165,24 @@ final class HudIcons {
         return restored;
     }
 
+    private static String activeDensitySuffix() {
+        try {
+            float density = Resources.getSystem().getDisplayMetrics().densityDpi / 163f;
+            if (density >= 2.5f) return "@3x";
+            if (density >= 1.1f) return "@2x";
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    private static boolean hasDensitySuffix(String name, String suffix) {
+        int dot = name.lastIndexOf('.');
+        String base = dot >= 0 ? name.substring(0, dot) : name;
+        int at = base.lastIndexOf('@');
+        if (suffix.isEmpty()) return at < 0;
+        return at >= 0 && base.substring(at).equals(suffix);
+    }
+
     private static boolean matchesIconPrefix(String name) {
         if (name.startsWith("permanent_hazard_") || name.startsWith("rm_") || name.startsWith("tinypin_")) {
             return true;
@@ -205,29 +231,30 @@ final class HudIcons {
         float scale = Math.min(availW / bw, availH / bh);
         int sw = Math.max(1, Math.round(bw * scale));
         int sh = Math.max(1, Math.round(bh * scale));
-        Bitmap crop = Bitmap.createBitmap(src, minX, minY, bw, bh);
-        Bitmap scaled = Bitmap.createScaledBitmap(crop, sw, sh, true);
-        if (scaled != crop) crop.recycle();
         Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         Paint black = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         black.setColorFilter(new PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN));
+        Paint normal = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        Rect srcRect = new Rect(minX, minY, maxX + 1, maxY + 1);
+        RectF dst = new RectF();
         float cx = (outW - sw) * 0.5f;
         float cy = (outH - sh) * 0.5f;
-        canvas.drawBitmap(scaled, cx, cy, black);
-        int steps = 32;
+        dst.set(cx, cy, cx + sw, cy + sh);
+        canvas.drawBitmap(src, srcRect, dst, black);
+        int steps = 16;
         for (int ring = 1; ring <= 2; ring++) {
             float radius = outline * ring / 2f;
             for (int i = 0; i < steps; i++) {
                 double ang = i * (Math.PI * 2.0 / steps);
                 float dx = (float) Math.cos(ang) * radius;
                 float dy = (float) Math.sin(ang) * radius;
-                canvas.drawBitmap(scaled, cx + dx, cy + dy, black);
+                dst.offsetTo(cx + dx, cy + dy);
+                canvas.drawBitmap(src, srcRect, dst, black);
             }
         }
-        Paint normal = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        canvas.drawBitmap(scaled, cx, cy, normal);
-        scaled.recycle();
+        dst.offsetTo(cx, cy);
+        canvas.drawBitmap(src, srcRect, dst, normal);
         return out;
     }
 
