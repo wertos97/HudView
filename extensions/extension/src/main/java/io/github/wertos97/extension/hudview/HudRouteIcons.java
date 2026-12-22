@@ -216,7 +216,8 @@ final class HudRouteIcons {
             double lon = lonRaw / 1000000.0;
             boolean validPos = !(latRaw == 0 && lonRaw == 0)
                     && lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
-            List<String> candidates = validPos ? candidates(icon, imageId, title, type) : new ArrayList<>();
+            List<String> candidates = (validPos && TYPES.contains(type))
+                    ? candidates(icon, imageId, title, type) : new ArrayList<>();
             String asset = null;
             Bitmap bmp = null;
             synchronized (LOCK) {
@@ -363,19 +364,15 @@ final class HudRouteIcons {
             case 26:
                 out.add("bigpin_animal");
                 break;
-            case 1000:
-                out.add("bigpin_hazard");
-                out.add("rm_railroad");
-                out.add("bigpin_traffic_light");
-                out.add("rm_speed_cam");
-                break;
             default:
                 break;
         }
-        // Fall back to the alert's own icon name (e.g. alert_icons/icon_report_*) only
-        // after mapped rm_/bigpin_ skin assets, so HUD icons keep Waze's map-pin artwork.
-        addCandidate(out, icon);
-        addCandidate(out, imageId);
+        // Tile insights must resolve by their own mapped skin asset; do not let all
+        // unknown tile insights fall back to a shared report/alert icon.
+        if (type != 1000 || out.isEmpty()) {
+            addCandidate(out, icon);
+            addCandidate(out, imageId);
+        }
         return out;
     }
 
