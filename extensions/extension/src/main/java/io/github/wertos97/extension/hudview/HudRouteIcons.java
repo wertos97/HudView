@@ -195,17 +195,19 @@ final class HudRouteIcons {
     private static Item parseItem(Context ctx, Object raw) {
         try {
             int type = invokeInt(raw, "getTypeValue");
-            if (!TYPES.contains(type)) return null;
             boolean onRoute = invokeBool(raw, "getIsAlertOnRoute");
             String icon = invokeString(raw, "getIcon");
             String imageId = invokeString(raw, "getImageId");
+            String title = invokeString(raw, "getTitle");
             int latRaw = invokeInt(raw, "getLatitude");
             int lonRaw = invokeInt(raw, "getLongitude");
-            if (latRaw == 0 && lonRaw == 0) return null;
+            int sx = invokeInt(raw, "getScreenX");
+            int sy = invokeInt(raw, "getScreenY");
             double lat = latRaw / 1000000.0;
             double lon = lonRaw / 1000000.0;
-            if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) return null;
-            List<String> candidates = candidates(icon, imageId, type);
+            boolean validPos = !(latRaw == 0 && lonRaw == 0)
+                    && lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
+            List<String> candidates = validPos ? candidates(icon, imageId, title, type) : new ArrayList<>();
             String asset = null;
             Bitmap bmp = null;
             synchronized (LOCK) {
@@ -240,34 +242,31 @@ final class HudRouteIcons {
                     }
                 }
             }
-            String sig = type + "|" + icon + "|" + imageId + "|" + Math.round(lat * 1e6)
-                    + "|" + Math.round(lon * 1e6) + "|" + onRoute + "|" + asset;
+            String sig = type + "|" + icon + "|" + imageId + "|" + title + "|" + latRaw
+                    + "|" + lonRaw + "|" + onRoute + "|" + validPos + "|" + asset;
             boolean logIt = false;
             synchronized (LOCK) {
-                if (logged.add(sig) && logged.size() <= 80) logIt = true;
+                if (logged.add(sig) && logged.size() <= 120) logIt = true;
             }
             if (logIt) {
-                int sx = invokeInt(raw, "getScreenX");
-                int sy = invokeInt(raw, "getScreenY");
-                String title = invokeString(raw, "getTitle");
                 Log.i(TAG, "route alert icon type=" + type + " onRoute=" + onRoute
                         + " icon=" + icon + " imageId=" + imageId + " title=" + title
-                        + " lat=" + lat + " lon=" + lon + " screen=" + sx + "," + sy
-                        + " asset=" + asset);
+                        + " latRaw=" + latRaw + " lonRaw=" + lonRaw
+                        + " screen=" + sx + "," + sy + " asset=" + asset);
             }
-            if (asset == null || bmp == null) return null;
+            if (!validPos || asset == null || bmp == null) return null;
             return new Item(lat, lon, asset, type, icon);
         } catch (Throwable t) {
             return null;
         }
     }
 
-    private static List<String> candidates(String icon, String imageId, int type) {
+    private static List<String> candidates(String icon, String imageId, String title, int type) {
         List<String> out = new ArrayList<>();
         addCandidate(out, icon);
         addCandidate(out, imageId);
-        String lower = ((icon == null ? "" : icon) + " " + (imageId == null ? "" : imageId))
-                .toLowerCase(Locale.ROOT);
+        String lower = ((icon == null ? "" : icon) + " " + (imageId == null ? "" : imageId)
+                + " " + (title == null ? "" : title)).toLowerCase(Locale.ROOT);
         if (lower.contains("rail")) {
             out.add("rm_railroad");
             out.add("bigpin_railroad");

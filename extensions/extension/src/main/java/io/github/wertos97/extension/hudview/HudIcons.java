@@ -34,6 +34,8 @@ final class HudIcons {
     private static final String TAG = "HudView";
     private static final String ASSET_DIR = "res/skins/default/";
     private static final float ICON_CANVAS_SCALE = 2.0f;
+    /** Visible icon content size relative to the original Waze 3D/2D map icon. */
+    private static final float ICON_CONTENT_SCALE = 1.5f;
     private static final String[] ALERT_ANIMATION_FILES = {
             "alert_animation_circle.png",
             "alert_animation_circle@2x.png",
@@ -42,8 +44,7 @@ final class HudIcons {
             "alert_animation_stroke@2x.png",
             "alert_animation_stroke@3x.png"
     };
-    private static final float OUTLINE_FRACTION = 0.05f;
-    private static final float OUTER_FRACTION = 0.98f;
+    private static final float OUTLINE_FRACTION = 0.08f;
 
     private HudIcons() {
     }
@@ -303,12 +304,9 @@ final class HudIcons {
         int bh = maxY - minY + 1;
         int outW = Math.max(1, Math.round(w * canvasScale));
         int outH = Math.max(1, Math.round(h * canvasScale));
-        float outline = Math.max(1.5f, Math.min(outW, outH) * OUTLINE_FRACTION);
-        float availW = outW * OUTER_FRACTION - 2f * outline;
-        float availH = outH * OUTER_FRACTION - 2f * outline;
-        float scale = Math.min(availW / bw, availH / bh);
-        int sw = Math.max(1, Math.round(bw * scale));
-        int sh = Math.max(1, Math.round(bh * scale));
+        float outline = Math.max(2f, Math.min(outW, outH) * OUTLINE_FRACTION);
+        int sw = Math.max(1, Math.round(bw * ICON_CONTENT_SCALE));
+        int sh = Math.max(1, Math.round(bh * ICON_CONTENT_SCALE));
         Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         Paint black = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -320,7 +318,7 @@ final class HudIcons {
         float cy = (outH - sh) * 0.5f;
         dst.set(cx, cy, cx + sw, cy + sh);
         canvas.drawBitmap(src, srcRect, dst, black);
-        int steps = 12;
+        int steps = 16;
         for (int i = 0; i < steps; i++) {
             double ang = i * (Math.PI * 2.0 / steps);
             float dx = (float) Math.cos(ang) * outline;
