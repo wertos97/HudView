@@ -99,22 +99,55 @@ final class HudIcons {
     static synchronized void clear(Context context) {
         try {
             if (context == null) return;
-            File dir = skinsDir(context.getApplicationContext());
+            Context app = context.getApplicationContext();
+            File dir = skinsDir(app);
             if (dir == null || !dir.isDirectory()) return;
-            File[] files = dir.listFiles();
-            if (files == null) return;
-            int deleted = 0;
-            for (File f : files) {
-                if (f != null && f.isFile() && f.getName().endsWith(".png") && matchesIconPrefix(f.getName())) {
-                    if (f.delete()) deleted++;
-                }
-            }
-            if (deleted > 0) Log.i(TAG, "HUD icons cleared: " + deleted);
-            int restored = restoreAlertAnimations(context.getApplicationContext(), dir);
-            if (restored > 0) Log.i(TAG, "HUD alert animations restored: " + restored);
+            int restored = restoreIconOriginals(app, dir, false);
+            if (restored > 0) Log.i(TAG, "HUD icons restored: " + restored);
+            int animations = restoreAlertAnimations(app, dir);
+            if (animations > 0) Log.i(TAG, "HUD alert animations restored: " + animations);
         } catch (Throwable t) {
             Log.e(TAG, "HudIcons.clear failed", t);
         }
+    }
+
+    /** Restores any icon files deleted by older builds so Waze's local skin set is complete. */
+    static synchronized void ensureOriginals(Context context) {
+        try {
+            if (context == null) return;
+            Context app = context.getApplicationContext();
+            File dir = skinsDir(app);
+            if (dir == null || !dir.isDirectory()) return;
+            int restored = restoreIconOriginals(app, dir, true);
+            if (restored > 0) Log.i(TAG, "HUD icon originals restored: " + restored);
+        } catch (Throwable t) {
+            Log.w(TAG, "HudIcons.ensureOriginals failed", t);
+        }
+    }
+
+    private static int restoreIconOriginals(Context app, File dir, boolean missingOnly) {
+        int restored = 0;
+        try {
+            String[] assets = app.getAssets().list("res/skins/default");
+            if (assets == null) return 0;
+            for (String name : assets) {
+                if (name == null || !name.endsWith(".png") || !matchesIconPrefix(name)) continue;
+                File target = new File(dir, name);
+                if (missingOnly && target.isFile()) continue;
+                try (InputStream in = app.getAssets().open(ASSET_DIR + name);
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    restored++;
+                } catch (Throwable t) {
+                    Log.w(TAG, "HUD icon restore failed: " + name, t);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "HUD icon restore failed", t);
+        }
+        return restored;
     }
 
     /** Replaces Waze's approaching-alert ripple textures with a transparent 1x1 PNG. */

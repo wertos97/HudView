@@ -165,6 +165,7 @@ final class HudController {
             if (!isMainProcess(app)) return;
             if (!hudOpen) {
                 HudSkin.restoreIfNeeded(app);
+                HudIcons.ensureOriginals(app);
                 HudMapLayers.restoreIfNeeded(app);
                 HudMapScheme.exit(app);
                 HudNightMode.exit(app);
@@ -200,6 +201,11 @@ final class HudController {
                 HudSkin.restoreIfNeeded(appContext);
             } catch (Throwable t) {
                 Log.e(TAG, "HudSkin restoreIfNeeded failed", t);
+            }
+            try {
+                HudIcons.ensureOriginals(appContext);
+            } catch (Throwable t) {
+                Log.e(TAG, "HudIcons ensureOriginals failed", t);
             }
             try {
                 HudMapLayers.restoreIfNeeded(appContext);
