@@ -50,6 +50,7 @@ final class HudRouteIcons {
     private static long inFlightSinceMs;
     private static volatile List<Item> items = Collections.emptyList();
     private static final Map<String, Bitmap> bitmaps = new HashMap<>();
+    private static final Map<String, Float> contentBottomRatios = new HashMap<>();
     private static final Set<String> logged = new HashSet<>();
     private static int lastLoggedCount = -1;
     private static final java.util.concurrent.atomic.AtomicLong VERSION =
@@ -241,6 +242,7 @@ final class HudRouteIcons {
                             Bitmap existing = bitmaps.get(candidate);
                             if (existing == null) {
                                 bitmaps.put(candidate, loaded);
+                                contentBottomRatios.put(candidate, contentBottomRatio(loaded));
                                 bmp = loaded;
                             } else {
                                 loaded.recycle();
@@ -400,22 +402,46 @@ final class HudRouteIcons {
             if (!Float.isFinite(u) || !Float.isFinite(v)
                     || u < -0.2f || u > 1.2f || v < -0.2f || v > 1.2f) continue;
             Bitmap bmp;
+            float bottomRatio;
             synchronized (LOCK) {
                 bmp = bitmaps.get(item.asset);
+                Float ratio = contentBottomRatios.get(item.asset);
+                bottomRatio = ratio == null ? 1f : ratio;
             }
             if (bmp == null || bmp.isRecycled()) continue;
             float x = u * width;
             float y = v * height;
             float dw = bmp.getWidth() * scale;
             float dh = bmp.getHeight() * scale;
-            dst.set(x - dw * 0.5f, y - dh * 0.5f, x + dw * 0.5f, y + dh * 0.5f);
+            // Waze map pins/tile insights are anchored at their bottom edge on the road point.
+            float contentBottom = bottomRatio * bmp.getHeight() * scale;
+            float left = x - dw * 0.5f;
+            float top = y - contentBottom;
+            dst.set(left, top, left + dw, top + dh);
             canvas.drawBitmap(bmp, null, dst, paint);
         }
+    }
+
+    private static float contentBottomRatio(Bitmap bmp) {
+        try {
+            int width = bmp.getWidth();
+            int height = bmp.getHeight();
+            int[] row = new int[width];
+            for (int y = height - 1; y >= 0; y--) {
+                bmp.getPixels(row, 0, width, 0, y, width, 1);
+                for (int x = 0; x < width; x++) {
+                    if ((row[x] >>> 24) > 8) return (y + 1f) / height;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 1f;
     }
 
     private static void clearBitmapsLocked() {
         // Let GC release them; recycling here could race with an in-progress overlay draw.
         bitmaps.clear();
+        contentBottomRatios.clear();
     }
 
     private static Object invoke(Object obj, String name) throws Exception {
