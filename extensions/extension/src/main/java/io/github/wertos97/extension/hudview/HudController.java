@@ -44,7 +44,7 @@ final class HudController {
     private static WeakReference<Activity> windowActivityRef;
     private static WeakReference<View> rootRef;
     private static HudView hudView;
-    private static boolean hudOpen;
+    private static volatile boolean hudOpen;
     private static boolean windowModified;
     private static float savedBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
     private static int savedSystemUiVisibility;

@@ -244,23 +244,24 @@ val hudViewPatch = patch(
             "[B",
         )
 
-        // 5a. Map pins for reports/disruptions: let Waze render on-route alerts only.
-        // ShowAlerts(showRAlertsOnRouteOnly) and TileAlerts(showOnRouteOnly, ...) are built
-        // from these constructors; force the first boolean to true while the patch is applied.
-        val showAlertsCtor = Fingerprint(
-            definingClass = "Lcom/waze/map/b/dq;",
-            name = "<init>",
-            parameters = listOf("Z"),
-            returnType = "V",
+        // 5a. While HUD is open, rewrite MapContent so report/tile alert pins are
+        // limited to the active route; outside HUD the original map content is kept.
+        val applyMapContent = Fingerprint(
+            definingClass = "Lcom/waze/map/WazeMapNativeManager;",
+            name = "a",
+            parameters = listOf(
+                "Lcom/waze/map/WazeMapNativeManager;",
+                "Lcom/waze/jni/protos/map/MapContent;",
+                "Lg/d/e;",
+            ),
+            returnType = "Ljava/lang/Object;",
         )
-        showAlertsCtor.method.addInstructions(0, "const/4 p1, 0x1\n")
-        val tileAlertsCtor = Fingerprint(
-            definingClass = "Lcom/waze/map/b/dt;",
-            name = "<init>",
-            parameters = listOf("Z", "Z"),
-            returnType = "V",
+        applyMapContent.method.addInstructions(
+            0,
+            "invoke-static {p1}, $HUD->rewriteMapContent(Ljava/lang/Object;)Ljava/lang/Object;\n" +
+                "move-result-object p1\n" +
+                "check-cast p1, Lcom/waze/jni/protos/map/MapContent;\n",
         )
-        tileAlertsCtor.method.addInstructions(0, "const/4 p1, 0x1\n")
 
         // 5b. Native map viewport/projection camera (used for the side-road fade corridor).
         val mapNative = "Lcom/waze/map/WazeMapNativeManagerBase;"

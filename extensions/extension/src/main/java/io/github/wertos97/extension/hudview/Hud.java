@@ -109,6 +109,53 @@ public final class Hud {
         });
     }
 
+    /**
+     * Rewrites Waze's MapContent while HUD is open so map report/tile alert pins are
+     * limited to the active route; outside HUD the original MapContent is returned.
+     */
+    public static Object rewriteMapContent(Object mapContent) {
+        try {
+            if (mapContent == null || !HudController.isHudOpen()) return mapContent;
+            Object additional = Proto.invoke(mapContent, "getAdditionalContent");
+            if (additional == null) return mapContent;
+            Object addBuilder = Proto.invoke(additional, "toBuilder");
+            if (addBuilder == null) return mapContent;
+            boolean changed = false;
+            if (Proto.invokeBool(additional, "hasShowRealtimeAlerts")) {
+                Object ra = Proto.invoke(additional, "getShowRealtimeAlerts");
+                Object raBuilder = Proto.invoke(ra, "toBuilder");
+                Proto.invoke(raBuilder, "setShowAlertsOnRouteOnly",
+                        new Class<?>[]{boolean.class}, Boolean.TRUE);
+                Object raNew = Proto.invoke(raBuilder, "build");
+                Proto.invoke(addBuilder, "setShowRealtimeAlerts",
+                        new Class<?>[]{ra.getClass()}, raNew);
+                changed = true;
+            }
+            if (Proto.invokeBool(additional, "hasTileAlerts")) {
+                Object ta = Proto.invoke(additional, "getTileAlerts");
+                Object taBuilder = Proto.invoke(ta, "toBuilder");
+                boolean disableAerial = Proto.invokeBool(ta, "getDisableAerialRadiusTrafficLights");
+                Proto.invoke(taBuilder, "setShowAlertsOnRouteOnly",
+                        new Class<?>[]{boolean.class}, Boolean.TRUE);
+                Proto.invoke(taBuilder, "setDisableAerialRadiusTrafficLights",
+                        new Class<?>[]{boolean.class}, Boolean.valueOf(disableAerial));
+                Object taNew = Proto.invoke(taBuilder, "build");
+                Proto.invoke(addBuilder, "setTileAlerts",
+                        new Class<?>[]{ta.getClass()}, taNew);
+                changed = true;
+            }
+            if (!changed) return mapContent;
+            Object addNew = Proto.invoke(addBuilder, "build");
+            Object mapBuilder = Proto.invoke(mapContent, "toBuilder");
+            Proto.invoke(mapBuilder, "setAdditionalContent",
+                    new Class<?>[]{addNew.getClass()}, addNew);
+            return Proto.invoke(mapBuilder, "build");
+        } catch (Throwable t) {
+            Log.w(TAG, "rewriteMapContent failed", t);
+            return mapContent;
+        }
+    }
+
     public static void onMapVisibleAreaChanged(final byte[] data) {
         safe("onMapVisibleAreaChanged", new Action() {
             @Override

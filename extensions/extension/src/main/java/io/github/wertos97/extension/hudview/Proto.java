@@ -33,6 +33,16 @@ final class Proto {
         return method(target.getClass(), name).invoke(target);
     }
 
+    static Object invoke(Object target, String name, Class<?>[] params, Object... args) throws Exception {
+        if (target == null) return null;
+        return method(target.getClass(), name, params).invoke(target, args);
+    }
+
+    static boolean invokeBool(Object target, String name) throws Exception {
+        Object v = invoke(target, name);
+        return v instanceof Boolean && ((Boolean) v).booleanValue();
+    }
+
     static int invokeInt(Object target, String name) throws Exception {
         Object v = invoke(target, name);
         return v instanceof Number ? ((Number) v).intValue() : 0;
